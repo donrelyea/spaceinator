@@ -35,7 +35,58 @@ The display shows the sidechain spectrum (coral), the track spectrum (cyan), and
 
 ## Factory presets
 
-Init, then three strengths each of: Kick vs Bass, Vocal vs Guitars, Vocal vs Synth Pad, Snare vs Guitars, and Lead vs Rhythm.
+The preset browser groups the factory bank by the sidechain key. The earlier job presets are still here, renamed into those groups. Graphic EQ stays flat in every preset.
+
+| Preset | Key source | Target | What it does |
+| --- | --- | --- | --- |
+| Init | None | Any | Clean start. Amount is 0, so the track passes through until you raise it. |
+| Drums > Kick Key on Bass Gentle | Kick | Bass | Light kick pocket in the bass, about 40-120 Hz, with a fast grab and release. |
+| Drums > Kick Key on Bass | Kick | Bass | Medium kick key on bass. Ducks the kick fundamental so the bass stays out of the beater. |
+| Drums > Kick Key on Bass Aggressive | Kick | Bass | Deep kick pocket. Strong low-end duck with a very fast attack and short release. |
+| Drums > Kick Key on Bass Zero Latency | Kick | Bass | Same kick-on-bass job with no lookahead, for live or latency-sensitive sessions. |
+| Drums > Kick Key on Synth Pad Gentle | Kick | Synth Pad | Gentle kick dip in a pad's low body so the downbeat stays clear. |
+| Drums > Kick Key on Synth Pad | Kick | Synth Pad | Kick key on a synth pad. Clears the pad's low end on each kick without thinning the pad. |
+| Drums > Kick Key on Synth Pad Aggressive | Kick | Synth Pad | Harder kick hole in the pad. Wider low focus and a stronger duck. |
+| Drums > Snare Key on Guitars Gentle | Snare | Guitars | Light snare space in guitars, covering body and crack without a big level drop. |
+| Drums > Snare Key on Guitars | Snare | Guitars | Snare key on guitars. Focuses on snare body around 150-300 Hz and crack around 2-5 kHz. |
+| Drums > Snare Key on Guitars Aggressive | Snare | Guitars | Strong snare carve in guitars. Fast attack, short release, sharp selectivity. |
+| Drums > Snare Key on Keys | Snare | Keys | Snare key on piano or keys so the backbeat cuts through the midrange. |
+| Drums > Kit Key on Guitar Bus Gentle | Full Kit / Drum Bus | Guitar Bus | Gentle kit key on a guitar bus. Lets the drums speak without pumping the guitars. |
+| Drums > Kit Key on Guitar Bus | Full Kit / Drum Bus | Guitar Bus | Drum bus key on a guitar bus. Medium duck across the kit's main clash range. |
+| Drums > Kit Key on Guitar Bus Aggressive | Full Kit / Drum Bus | Guitar Bus | Aggressive kit key on guitars. Deeper, faster ducking when the kit needs the front. |
+| Drums > Kit Key on Bass | Full Kit / Drum Bus | Bass | Kit key on bass, focused on the low clash so kick and toms stay defined. |
+| Drums > Hats Key on Guitars | Hats/Cymbals | Guitars | Hat and cymbal key on guitars. Fast, tight duck in the top end only. |
+| Drums > Hats Key on Pads | Hats/Cymbals | Pads | Hats key on pads so the shimmer stays audible without dulling the pad. |
+| Vocals > Lead Key on Guitars Gentle | Lead Vocal | Guitars | Gentle lead-vocal key on guitars. Mid-only, slow and smooth, so the guitars do not pump. |
+| Vocals > Lead Key on Guitars | Lead Vocal | Guitars | Lead vocal key on guitars. Mid-only duck in the presence range, moderate depth. |
+| Vocals > Lead Key on Guitars Aggressive | Lead Vocal | Guitars | Stronger vocal pocket in guitars. Still smooth, with a bit more depth and focus. |
+| Vocals > Lead Key on Pads/Keys Gentle | Lead Vocal | Pads/Keys | Gentle vocal key on pads or keys. Broad, slow ducking in the intelligibility range. |
+| Vocals > Lead Key on Pads/Keys | Lead Vocal | Pads/Keys | Lead vocal key on pads and keys. Mid-only, moderate depth, about 300 Hz to 5 kHz. |
+| Vocals > Lead Key on Pads/Keys Aggressive | Lead Vocal | Pads/Keys | Deeper vocal space in pads and keys, still slow enough to avoid pumping. |
+| Vocals > Lead Key on Full Mix Bus Gentle | Lead Vocal | Full Mix Bus | Gentle vocal key on the mix bus. Small presence dip so the vocal sits forward. |
+| Vocals > Lead Key on Full Mix Bus | Lead Vocal | Full Mix Bus | Lead vocal key on the full mix bus. Moderate mid duck in the presence range. |
+| Vocals > Lead Key on Full Mix Bus Aggressive | Lead Vocal | Full Mix Bus | Stronger mix-bus vocal pocket. Use carefully so the band does not breathe too hard. |
+| Vocals > Backing Key on Lead Vocal | Backing Vocal | Lead Vocal | Backing-vocal key on the lead. Soft mid duck so stacks stay behind the lead. |
+| Vocals > Backing Key on Guitars | Backing Vocal | Guitars | Backing vocal key on guitars. Gentle mid-only space for the harmony parts. |
+| Vocals > Spoken Key on Music Bed | Spoken/Podcast | Music Bed | Spoken-word key on a music bed. Slow, broad duck so speech stays intelligible. |
+| Vocals > Podcast Key on Music Bed | Spoken/Podcast | Music Bed | Podcast key on a music bed. A little deeper and slower than the spoken preset. |
+| Guitars > Lead Key on Rhythm Guitars Gentle | Lead Guitar | Rhythm Guitars | Gentle lead-guitar key on rhythm guitars. Mid focus, medium timing. |
+| Guitars > Lead Key on Rhythm Guitars | Lead Guitar | Rhythm Guitars | Lead guitar key on rhythm guitars. Ducks the mids where the lead needs to speak. |
+| Guitars > Lead Key on Rhythm Guitars Aggressive | Lead Guitar | Rhythm Guitars | Stronger lead pocket in the rhythm guitars, still in the midrange. |
+| Guitars > Rhythm Key on Pads | Rhythm Guitar | Pads | Rhythm guitar key on pads. Medium duck in the guitar midrange. |
+| Guitars > Lead Key on Keys | Lead Guitar | Keys | Lead guitar key on piano or keys so the solo stays in front of the chords. |
+| Bass > Bass Guitar Key on Drums Gentle | Bass Guitar | Drums | Gentle bass key on drums. Eases the drum low end where bass notes overlap. |
+| Bass > Bass Guitar Key on Drums | Bass Guitar | Drums | Bass guitar key on drums. Cuts about 40-250 Hz so the bass notes come forward. |
+| Bass > Bass Guitar Key on Drums Aggressive | Bass Guitar | Drums | Deeper bass key on drums. Stronger low and low-mid duck that still follows the notes. |
+| Bass > Bass Guitar Key on Guitars Gentle | Bass Guitar | Guitars | Gentle bass key on guitars, about 80-300 Hz, so guitar lows leave room for the bass. |
+| Bass > Bass Guitar Key on Guitars | Bass Guitar | Guitars | Bass guitar key on guitars. Medium duck around 80-300 Hz while bass notes sound. |
+| Bass > Bass Guitar Key on Guitars Aggressive | Bass Guitar | Guitars | Stronger bass key on guitars. Clears more low-mid guitar energy under the bass. |
+| Bass > Synth Bass Key on Drums | Synth/Sub Bass | Drums | Synth bass key on drums. Medium-fast note following in the low end. |
+| Bass > Sub Bass Key on Drums | Synth/Sub Bass | Drums | Sub bass key on drums. Tight low focus so the sub stays solid against the kick and toms. |
+| Keys > Piano Key on Pads | Piano | Pads | Piano key on pads. Medium timing and a mid focus so the piano stays clear. |
+| Keys > Synth Lead Key on Pads | Synth Lead | Pads | Synth lead key on pads. Mid-only duck in the lead's main range. |
+| Keys > Keys Key on Bass | Keys | Bass | Keys key on bass when piano or synth lows mask the bass notes. |
+| Keys > Pad Key on Rhythm Guitars | Pad | Rhythm Guitars | Pad key on rhythm guitars. Slow, gentle mid duck so the pad can sit behind the guitars. |
 
 ## Use it in a mix
 

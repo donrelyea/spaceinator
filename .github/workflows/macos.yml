@@ -146,6 +146,7 @@ jobs:
           ditto -c -k --keepParent dist/plugins dist/Spaceinator-VST3-AU-macOS.zip
           ditto -c -k --keepParent "build/Spaceinator_artefacts/Release/Standalone/Spaceinator.app" dist/Spaceinator-Standalone-macOS.zip
           cp build/spaceinator-ui.png dist/spaceinator-ui.png
+          cp build/spaceinator-presets.png dist/spaceinator-presets.png
           cp README.md LICENSE dist/plugins/
 
       - name: Upload VST3 + AU
@@ -165,3 +166,9 @@ jobs:
         with:
           name: spaceinator-ui
           path: dist/spaceinator-ui.png
+
+      - name: Upload preset browser snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: spaceinator-presets
+          path: dist/spaceinator-presets.png

@@ -10,6 +10,9 @@ struct FactoryPreset
 {
     const char* name = "";
     const char* category = "";
+    const char* keySource = "";
+    const char* target = "";
+    const char* description = "";
     float amount = 55.0f;
     float lowCut = 30.0f;
     float highCut = 12000.0f;
@@ -23,5 +26,6 @@ struct FactoryPreset
 };
 
 const std::vector<FactoryPreset>& getFactoryPresets();
+int findFactoryPresetIndex (const juce::String& name);
 void applyFactoryPreset (juce::AudioProcessorValueTreeState& apvts, int index);
 } // namespace space

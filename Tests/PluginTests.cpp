@@ -1,9 +1,11 @@
 #include "../Source/PluginProcessor.h"
+#include "../Source/PluginEditor.h"
 #include "../Source/Parameters.h"
 #include "../Source/Presets.h"
 
 #include <cmath>
 #include <iostream>
+#include <limits>
 #include <vector>
 
 namespace
@@ -271,17 +273,65 @@ int main (int argc, char* argv[])
         expect (clicks == 0, "amount sweep produces no clicks (clicks=" + juce::String (clicks) + ")");
     }
 
-    expect (proc.getNumPrograms() >= 16, "factory bank includes Init plus job presets");
-    bool namesOk = proc.getProgramName (1) == "Kick vs Bass"
-                   && proc.getProgramName (4) == "Vocal vs Guitars"
-                   && proc.getProgramName (7) == "Vocal vs Synth Pad"
-                   && proc.getProgramName (10) == "Snare vs Guitars"
-                   && proc.getProgramName (13) == "Lead vs Rhythm";
-    expect (namesOk, "factory presets cover the requested jobs");
+    expect (proc.getNumPrograms() >= 40, "factory bank is a full categorized set");
+    expect (space::findFactoryPresetIndex ("Drums > Kick Key on Bass") >= 0, "kick-on-bass preset kept");
+    expect (space::findFactoryPresetIndex ("Vocals > Lead Key on Guitars") >= 0, "lead-on-guitars preset kept");
+    expect (space::findFactoryPresetIndex ("Vocals > Lead Key on Pads/Keys") >= 0, "lead-on-pads preset kept");
+    expect (space::findFactoryPresetIndex ("Drums > Snare Key on Guitars") >= 0, "snare-on-guitars preset kept");
+    expect (space::findFactoryPresetIndex ("Guitars > Lead Key on Rhythm Guitars") >= 0, "lead-on-rhythm preset kept");
+    expect (space::findFactoryPresetIndex ("Bass > Bass Guitar Key on Drums") >= 0, "bass-on-drums preset exists");
 
+    juce::StringArray categories;
     for (int i = 0; i < proc.getNumPrograms(); ++i)
     {
         proc.setCurrentProgram (i);
+        const auto& preset = space::getFactoryPresets()[static_cast<size_t> (i)];
+        expect (proc.getProgramName (i) == juce::String (preset.name),
+                "preset name matches bank: " + juce::String (preset.name));
+        expect (juce::String (preset.description).isNotEmpty(),
+                "preset has a description: " + juce::String (preset.name));
+        expect (juce::String (preset.category).isNotEmpty() && juce::String (preset.keySource).isNotEmpty()
+                    && juce::String (preset.target).isNotEmpty(),
+                "preset has category, key, and target: " + juce::String (preset.name));
+        if (! categories.contains (preset.category))
+            categories.add (preset.category);
+
+        auto valueOf = [&] (const char* id) -> float
+        {
+            if (auto* p = proc.apvts.getParameter (id))
+                return p->convertFrom0to1 (p->getValue());
+            return std::numeric_limits<float>::quiet_NaN();
+        };
+
+        const float amount = valueOf (space::ParameterIds::amount);
+        const float low = valueOf (space::ParameterIds::lowCut);
+        const float high = valueOf (space::ParameterIds::highCut);
+        const float sharp = valueOf (space::ParameterIds::sharpness);
+        const float attack = valueOf (space::ParameterIds::attack);
+        const float release = valueOf (space::ParameterIds::release);
+        const float mode = valueOf (space::ParameterIds::stereoMode);
+        const float look = valueOf (space::ParameterIds::lookahead);
+        const float out = valueOf (space::ParameterIds::outputGain);
+        const float mix = valueOf (space::ParameterIds::mix);
+
+        const bool rangesOk = amount >= 0.0f && amount <= 100.0f
+                              && low >= 20.0f && low <= 20000.0f
+                              && high >= 20.0f && high <= 20000.0f
+                              && low < high
+                              && sharp >= 0.0f && sharp <= 100.0f
+                              && attack >= 0.1f && attack <= 80.0f
+                              && release >= 10.0f && release <= 800.0f
+                              && mode >= 0.0f && mode <= 3.0f
+                              && look >= 0.0f && look <= 1.0f
+                              && out >= -24.0f && out <= 24.0f
+                              && mix >= 0.0f && mix <= 100.0f;
+        expect (rangesOk, "preset ranges valid: " + juce::String (preset.name));
+
+        bool eqFlat = true;
+        for (int b = 0; b < space::kNumEqBands; ++b)
+            eqFlat = eqFlat && std::abs (valueOf (space::kEqBandIds[static_cast<size_t> (b)])) < 0.01f;
+        expect (eqFlat, "preset graphic EQ stays flat: " + juce::String (preset.name));
+
         juce::AudioBuffer<float> buf (4, block);
         buf.clear();
         fillTone (buf, 0, sr, 220.0f, 0.2f, 0);
@@ -296,6 +346,11 @@ int main (int argc, char* argv[])
         expect (finite, "preset finite: " + proc.getProgramName (i));
     }
 
+    expect (categories.contains ("Drums") && categories.contains ("Vocals")
+                && categories.contains ("Guitars") && categories.contains ("Bass")
+                && categories.contains ("Keys/Synths"),
+            "preset browser categories cover the key sources");
+
     juce::MemoryBlock state;
     proc.getStateInformation (state);
     SpaceinatorProcessor restored;
@@ -303,11 +358,11 @@ int main (int argc, char* argv[])
     expect (restored.apvts.state.isValid(), "state restore valid");
 
     {
-        proc.loadFactoryPreset (1);
+        proc.loadFactoryPreset (space::findFactoryPresetIndex ("Drums > Kick Key on Bass"));
         setParam (proc, space::ParameterIds::amount, 70.0f);
         std::unique_ptr<juce::AudioProcessorEditor> editor (proc.createEditor());
         expect (editor != nullptr, "editor created");
-        editor->setSize (1120, 700);
+        editor->setSize (1120, 780);
 
         // Drive a few blocks so the spectrum has something to draw.
         juce::AudioBuffer<float> buf (4, block);
@@ -330,6 +385,18 @@ int main (int argc, char* argv[])
         juce::FileOutputStream stream (out);
         expect (stream.openedOk() && png.writeImageToStream (image, stream), "wrote spaceinator-ui.png");
         std::cout << "UI snapshot: " << out.getFullPathName() << std::endl;
+
+        if (auto* spaceEditor = dynamic_cast<SpaceinatorEditor*> (editor.get()))
+        {
+            spaceEditor->showPresetBrowser (true);
+            auto browserImage = spaceEditor->createComponentSnapshot (spaceEditor->getLocalBounds(), true, 1.0f);
+            expect (browserImage.isValid() && browserImage.getWidth() > 0, "preset browser snapshot valid");
+            juce::File browserOut = juce::File::getCurrentWorkingDirectory().getChildFile ("spaceinator-presets.png");
+            juce::FileOutputStream browserStream (browserOut);
+            expect (browserStream.openedOk() && png.writeImageToStream (browserImage, browserStream),
+                    "wrote spaceinator-presets.png");
+            std::cout << "Preset browser snapshot: " << browserOut.getFullPathName() << std::endl;
+        }
     }
 
     proc.releaseResources();

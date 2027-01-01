@@ -93,10 +93,10 @@ void SpectrumView::paint (juce::Graphics& g)
 }
 
 SpaceinatorEditor::SpaceinatorEditor (SpaceinatorProcessor& p)
-    : AudioProcessorEditor (&p), processor (p), spectrum (p)
+    : AudioProcessorEditor (&p), processor (p), spectrum (p), presetBrowser (p)
 {
     setLookAndFeel (&lnf);
-    setSize (1120, 700);
+    setSize (1120, 780);
     setResizable (false, false);
 
     title.setText ("SPACEINATOR", juce::dontSendNotification);
@@ -134,9 +134,23 @@ SpaceinatorEditor::SpaceinatorEditor (SpaceinatorProcessor& p)
     {
         const int id = presetBox.getSelectedId();
         if (id > 0)
+        {
             processor.setCurrentProgram (id - 1);
+            presetDescription.setText (processor.getCurrentPresetDescription(), juce::dontSendNotification);
+            presetBrowser.refresh();
+        }
     };
     addAndMakeVisible (presetBox);
+
+    browseButton.onClick = [this] { showPresetBrowser (! presetBrowser.isVisible()); };
+    addAndMakeVisible (browseButton);
+
+    presetDescription.setColour (juce::Label::textColourId, SpaceLookAndFeel::muted());
+    presetDescription.setText (processor.getCurrentPresetDescription(), juce::dontSendNotification);
+    addAndMakeVisible (presetDescription);
+
+    presetBrowser.onClose = [this] { showPresetBrowser (false); };
+    addChildComponent (presetBrowser);
     addAndMakeVisible (spectrum);
 
     styleKnob (amount, amountL, "Amount");
@@ -225,13 +239,31 @@ void SpaceinatorEditor::paint (juce::Graphics& g)
     g.drawText ("GRAPHIC EQ", eqArea.removeFromTop (18).reduced (12, 0), juce::Justification::centredLeft);
 }
 
+void SpaceinatorEditor::showPresetBrowser (bool shouldShow)
+{
+    presetBrowser.setVisible (shouldShow);
+    if (shouldShow)
+    {
+        presetBrowser.refresh();
+        presetBrowser.toFront (true);
+    }
+    else
+    {
+        presetBox.setSelectedId (processor.getCurrentProgram() + 1, juce::dontSendNotification);
+        presetDescription.setText (processor.getCurrentPresetDescription(), juce::dontSendNotification);
+    }
+}
+
 void SpaceinatorEditor::resized()
 {
-    title.setBounds (24, 16, 260, 30);
-    subtitle.setBounds (24, 44, 340, 18);
-    presetBox.setBounds (380, 20, 250, 28);
-    sidechainBadge.setBounds (650, 20, 210, 28);
-    latencyLabel.setBounds (870, 20, 226, 28);
+    title.setBounds (24, 12, 220, 26);
+    subtitle.setBounds (24, 36, 250, 16);
+    presetBox.setBounds (280, 14, 360, 26);
+    browseButton.setBounds (648, 14, 84, 26);
+    sidechainBadge.setBounds (740, 14, 190, 26);
+    latencyLabel.setBounds (936, 14, 160, 26);
+    presetDescription.setBounds (280, 42, 816, 18);
+    presetBrowser.setBounds (getLocalBounds());
 
     spectrum.setBounds (24, 76, getWidth() - 48, 250);
 
@@ -259,4 +291,130 @@ void SpaceinatorEditor::resized()
         eqSliders[static_cast<size_t> (i)].setBounds (x, eqY, eqW - 8, 86);
         eqLabels[static_cast<size_t> (i)].setBounds (x, eqY + 86, eqW - 8, 16);
     }
+
+    presetBrowser.setBounds (getLocalBounds());
+}
+
+
+PresetBrowser::PresetBrowser (SpaceinatorProcessor& proc)
+    : processor (proc)
+{
+    closeButton.onClick = [this]
+    {
+        if (onClose)
+            onClose();
+    };
+    addAndMakeVisible (closeButton);
+    description.setColour (juce::Label::textColourId, SpaceLookAndFeel::text());
+    description.setJustificationType (juce::Justification::topLeft);
+    addAndMakeVisible (description);
+
+    const auto& presets = space::getFactoryPresets();
+    for (const auto& preset : presets)
+    {
+        const auto cat = juce::String (preset.category);
+        if (! categories.contains (cat))
+            categories.add (cat);
+    }
+
+    for (int i = 0; i < categories.size(); ++i)
+    {
+        auto* button = categoryButtons.add (new juce::TextButton (categories[i]));
+        button->setClickingTogglesState (true);
+        button->setRadioGroupId (1001);
+        button->onClick = [this, i] { selectCategory (i); };
+        addAndMakeVisible (button);
+    }
+
+    selectCategory (0);
+}
+
+void PresetBrowser::refresh()
+{
+    const auto current = processor.getCurrentPresetName();
+    const auto& presets = space::getFactoryPresets();
+    for (int i = 0; i < static_cast<int> (presets.size()); ++i)
+    {
+        if (current == presets[static_cast<size_t> (i)].name)
+        {
+            const int cat = categories.indexOf (presets[static_cast<size_t> (i)].category);
+            if (cat >= 0)
+                selectCategory (cat);
+            break;
+        }
+    }
+    description.setText (processor.getCurrentPresetDescription(), juce::dontSendNotification);
+}
+
+void PresetBrowser::selectCategory (int index)
+{
+    selectedCategory = juce::jlimit (0, juce::jmax (0, categories.size() - 1), index);
+    for (int i = 0; i < categoryButtons.size(); ++i)
+        categoryButtons[i]->setToggleState (i == selectedCategory, juce::dontSendNotification);
+    rebuildList();
+    resized();
+}
+
+void PresetBrowser::rebuildList()
+{
+    presetButtons.clear();
+    const auto& presets = space::getFactoryPresets();
+    const auto category = categories[selectedCategory];
+    for (int i = 0; i < static_cast<int> (presets.size()); ++i)
+    {
+        if (category != presets[static_cast<size_t> (i)].category)
+            continue;
+
+        auto* button = presetButtons.add (new juce::TextButton (presets[static_cast<size_t> (i)].name));
+        const bool current = processor.getCurrentProgram() == i;
+        button->setToggleState (current, juce::dontSendNotification);
+        button->onClick = [this, i]
+        {
+            processor.setCurrentProgram (i);
+            description.setText (processor.getCurrentPresetDescription(), juce::dontSendNotification);
+            rebuildList();
+            resized();
+        };
+        addAndMakeVisible (button);
+    }
+}
+
+void PresetBrowser::paint (juce::Graphics& g)
+{
+    g.fillAll (SpaceLookAndFeel::bg().withAlpha (0.96f));
+    auto panel = getLocalBounds().reduced (36).toFloat();
+    g.setColour (SpaceLookAndFeel::panel());
+    g.fillRoundedRectangle (panel, 12.0f);
+    g.setColour (SpaceLookAndFeel::line());
+    g.drawRoundedRectangle (panel, 12.0f, 1.2f);
+
+    g.setColour (SpaceLookAndFeel::mint());
+    g.setFont (juce::Font (juce::FontOptions (20.0f, juce::Font::bold)));
+    g.drawText ("PRESET BROWSER", getLocalBounds().reduced (56, 48).removeFromTop (28), juce::Justification::centredLeft);
+
+    g.setColour (SpaceLookAndFeel::muted());
+    g.setFont (juce::Font (juce::FontOptions (12.0f, juce::Font::bold)));
+    g.drawText ("KEY SOURCE", juce::Rectangle<int> (64, 92, 180, 18), juce::Justification::centredLeft);
+    g.drawText ("PRESETS", juce::Rectangle<int> (260, 92, 180, 18), juce::Justification::centredLeft);
+}
+
+void PresetBrowser::resized()
+{
+    closeButton.setBounds (getWidth() - 140, 52, 80, 26);
+
+    int y = 116;
+    for (auto* button : categoryButtons)
+    {
+        button->setBounds (64, y, 176, 28);
+        y += 34;
+    }
+
+    y = 116;
+    for (auto* button : presetButtons)
+    {
+        button->setBounds (260, y, getWidth() - 340, 26);
+        y += 30;
+    }
+
+    description.setBounds (64, getHeight() - 110, getWidth() - 128, 52);
 }

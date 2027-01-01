@@ -169,7 +169,7 @@ int main (int argc, char* argv[])
     {
         SpaceinatorProcessor proc;
         enableSc (proc);
-        proc.loadFactoryPreset (1); // Kick vs Bass
+        proc.loadFactoryPreset (space::findFactoryPresetIndex ("Drums > Kick Key on Bass"));
         juce::AudioBuffer<float> ducked;
         ducked.makeCopyOf (bass);
         processTrack (proc, ducked, kick, block);
@@ -186,7 +186,7 @@ int main (int argc, char* argv[])
     {
         SpaceinatorProcessor proc;
         enableSc (proc);
-        proc.loadFactoryPreset (6); // Vocal vs Guitars Aggressive, so the demo carve is easy to hear
+        proc.loadFactoryPreset (space::findFactoryPresetIndex ("Vocals > Lead Key on Guitars Aggressive"));
         juce::AudioBuffer<float> ducked;
         ducked.makeCopyOf (gtr);
         processTrack (proc, ducked, vocal, block);

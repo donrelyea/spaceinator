@@ -12,6 +12,7 @@ compile_commands.json
 .vscode/
 *.zip
 spaceinator-ui.png
+spaceinator-presets.png
 pluginval.app/
 pluginval
 dist/

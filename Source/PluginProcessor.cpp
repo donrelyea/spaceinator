@@ -153,6 +153,14 @@ const juce::String SpaceinatorProcessor::getProgramName (int index)
     return {};
 }
 
+juce::String SpaceinatorProcessor::getCurrentPresetDescription() const
+{
+    const auto& presets = space::getFactoryPresets();
+    if (juce::isPositiveAndBelow (currentProgram, static_cast<int> (presets.size())))
+        return presets[static_cast<size_t> (currentProgram)].description;
+    return {};
+}
+
 void SpaceinatorProcessor::loadFactoryPreset (int index)
 {
     if (! juce::isPositiveAndBelow (index, getNumPrograms()))

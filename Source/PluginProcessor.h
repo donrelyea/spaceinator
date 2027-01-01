@@ -44,6 +44,7 @@ public:
     bool isUsingExternalSidechain() const noexcept { return engine.isUsingExternalSidechain(); }
     int getCurrentProgramIndex() const noexcept { return currentProgram; }
     juce::String getCurrentPresetName() const { return currentPresetName; }
+    juce::String getCurrentPresetDescription() const;
     void loadFactoryPreset (int index);
 
 private:

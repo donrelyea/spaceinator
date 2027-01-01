@@ -3,6 +3,7 @@
 #include "PluginProcessor.h"
 #include "ui/LookAndFeel.h"
 #include <juce_gui_basics/juce_gui_basics.h>
+#include <functional>
 
 class SpectrumView : public juce::Component, private juce::Timer
 {
@@ -15,6 +16,29 @@ private:
     SpaceinatorProcessor& processor;
 };
 
+class PresetBrowser : public juce::Component
+{
+public:
+    explicit PresetBrowser (SpaceinatorProcessor& proc);
+    void paint (juce::Graphics& g) override;
+    void resized() override;
+    void refresh();
+
+    std::function<void()> onClose;
+
+private:
+    void rebuildList();
+    void selectCategory (int index);
+
+    SpaceinatorProcessor& processor;
+    juce::TextButton closeButton { "CLOSE" };
+    juce::OwnedArray<juce::TextButton> categoryButtons;
+    juce::OwnedArray<juce::TextButton> presetButtons;
+    juce::Label description;
+    juce::StringArray categories;
+    int selectedCategory = 0;
+};
+
 class SpaceinatorEditor : public juce::AudioProcessorEditor
 {
 public:
@@ -23,6 +47,7 @@ public:
 
     void paint (juce::Graphics&) override;
     void resized() override;
+    void showPresetBrowser (bool shouldShow);
 
 private:
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
@@ -37,7 +62,9 @@ private:
     SpectrumView spectrum;
 
     juce::ComboBox presetBox;
-    juce::Label title, subtitle, sidechainBadge, latencyLabel;
+    juce::TextButton browseButton { "BROWSE" };
+    juce::Label title, subtitle, presetDescription, sidechainBadge, latencyLabel;
+    PresetBrowser presetBrowser;
     juce::Slider amount, lowCut, highCut, sharpness, attack, release, outputGain, mix;
     juce::Label amountL, lowCutL, highCutL, sharpnessL, attackL, releaseL, outputL, mixL;
     juce::ComboBox stereoMode, lookahead;
