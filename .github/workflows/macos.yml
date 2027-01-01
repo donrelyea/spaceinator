@@ -1,0 +1,174 @@
+name: macOS
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 90
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install build tools
+        run: |
+          brew install ninja ccache
+          echo "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+          echo "CMAKE_C_COMPILER_LAUNCHER=ccache" >> "$GITHUB_ENV"
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ccache
+          key: ccache-macos-${{ github.sha }}
+          restore-keys: ccache-macos-
+
+      - name: Configure
+        run: |
+          cmake -S . -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=11.0 \
+            -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+      - name: Build
+        run: cmake --build build --config Release --parallel
+
+      - name: Unit tests
+        run: ctest --test-dir build --output-on-failure --build-config Release
+
+      - name: Download pluginval
+        run: |
+          curl -L -o pluginval.zip https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_macOS.zip
+          unzip -q pluginval.zip
+          ls -la
+
+      - name: pluginval VST3
+        run: |
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process \
+            "build/Spaceinator_artefacts/Release/VST3/Spaceinator.vst3"
+
+      - name: pluginval AU
+        run: |
+          mkdir -p ~/Library/Audio/Plug-Ins/Components
+          rm -rf ~/Library/Audio/Plug-Ins/Components/Spaceinator.component
+          cp -R build/Spaceinator_artefacts/Release/AU/Spaceinator.component ~/Library/Audio/Plug-Ins/Components/
+          killall -9 AudioComponentRegistrar || true
+          registered=0
+          for attempt in 1 2 3 4 5 6 7 8; do
+            if auval -a | grep -i Spaceinator; then
+              registered=1
+              break
+            fi
+            pluginkit -m -i com.relyea.spaceinator || true
+            sleep 1
+            killall -9 AudioComponentRegistrar || true
+          done
+          if [[ "$registered" -ne 1 ]]; then
+            echo "ERROR: Spaceinator AU was not registered after install."
+            auval -a || true
+            exit 1
+          fi
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level 5 --validate-in-process \
+            "$HOME/Library/Audio/Plug-Ins/Components/Spaceinator.component"
+
+      - name: auval
+        run: |
+          auval -v aufx Spcn Rely
+
+      - name: Check signing secrets
+        id: sign
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          if [ -n "$MACOS_CERT_P12_BASE64" ] && [ -n "$MACOS_CERT_PASSWORD" ] && [ -n "$APPLE_API_KEY_P8_BASE64" ] && [ -n "$APPLE_API_KEY_ID" ] && [ -n "$APPLE_API_ISSUER_ID" ] && [ -n "$APPLE_TEAM_ID" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "Signing secrets are not all present. Using ad-hoc signatures."
+          fi
+
+      - name: Sign and notarize
+        if: steps.sign.outputs.enabled == 'true'
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_API_KEY_P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          chmod +x scripts/sign-and-notarize.sh
+          scripts/sign-and-notarize.sh "$PWD/build/Spaceinator_artefacts/Release"
+
+      - name: Ad-hoc sign macOS bundles
+        if: steps.sign.outputs.enabled != 'true'
+        run: |
+          chmod +x scripts/sign-and-notarize.sh
+          scripts/sign-and-notarize.sh "$PWD/build/Spaceinator_artefacts/Release"
+
+      - name: Verify signed artefacts
+        if: steps.sign.outputs.enabled == 'true'
+        run: |
+          for bundle in \
+            "build/Spaceinator_artefacts/Release/VST3/Spaceinator.vst3" \
+            "build/Spaceinator_artefacts/Release/AU/Spaceinator.component" \
+            "build/Spaceinator_artefacts/Release/Standalone/Spaceinator.app"
+          do
+            echo "Verifying $bundle"
+            codesign --verify --verbose=2 "$bundle"
+            codesign -dv --verbose=4 "$bundle" 2>&1 | grep -E 'Authority=Developer ID Application|TeamIdentifier='
+            xcrun stapler validate "$bundle"
+            lipo -info "$bundle/Contents/MacOS/"* || true
+          done
+          echo "Developer ID signing, notarization, and stapling verified."
+
+      - name: Package artefacts
+        run: |
+          mkdir -p dist/plugins
+          ditto "build/Spaceinator_artefacts/Release/VST3/Spaceinator.vst3" dist/plugins/Spaceinator.vst3
+          ditto "build/Spaceinator_artefacts/Release/AU/Spaceinator.component" dist/plugins/Spaceinator.component
+          ditto -c -k --keepParent dist/plugins dist/Spaceinator-VST3-AU-macOS.zip
+          ditto -c -k --keepParent "build/Spaceinator_artefacts/Release/Standalone/Spaceinator.app" dist/Spaceinator-Standalone-macOS.zip
+          cp build/spaceinator-ui.png dist/spaceinator-ui.png
+          cp build/spaceinator-presets.png dist/spaceinator-presets.png
+          cp README.md LICENSE dist/plugins/
+
+      - name: Upload VST3 + AU
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spaceinator-VST3-AU-macOS
+          path: dist/Spaceinator-VST3-AU-macOS.zip
+
+      - name: Upload Standalone
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spaceinator-Standalone-macOS
+          path: dist/Spaceinator-Standalone-macOS.zip
+
+      - name: Upload UI snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: spaceinator-ui
+          path: dist/spaceinator-ui.png
+
+      - name: Upload preset browser snapshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: spaceinator-presets
+          path: dist/spaceinator-presets.png
